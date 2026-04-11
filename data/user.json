@@ -1,5 +1,17 @@
 {
-  "name": "",
+  "name": "Shuzheng",
+  "birthday": "2002-08-16",
+  "gender": "Male",
+  "hobbies": [],
+  "habits": {
+    "sleep_schedule": "",
+    "exercise_frequency": "",
+    "diet": "",
+    "smoking": false,
+    "alcohol": false
+  },
+  "known_conditions": [],
+  "allergies": [],
   "has_partner": false,
-  "created_at": ""
+  "created_at": "2026-04-11T18:24:31.864732"
 }
