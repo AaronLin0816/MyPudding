@@ -1,7 +1,9 @@
 {
-  "name": "",
-  "birthday": "",
+  "name": "Oliver",
+  "birthday": "2003-04-29",
+  "gender": "female",
   "cycle_length_days": null,
   "period_length_days": null,
-  "last_period_start": ""
+  "last_period_start": "",
+  "special_dates": []
 }

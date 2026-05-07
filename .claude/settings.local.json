@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s http://127.0.0.1:8000/api/init)",
+      "Bash(curl -s --connect-timeout 2 http://127.0.0.1:8000/api/init)",
+      "Bash(curl -s --connect-timeout 2 http://127.0.0.1:8000/)",
+      "Bash(netstat -ano)",
+      "Bash(findstr :8000)",
+      "Bash(taskkill /PID 3236 /F)",
+      "PowerShell(Stop-Process -Id 3236 -Force)",
+      "Bash(python -c \"from tools.daily_check import load_symptoms, save_symptoms, DATES_PARTNER_DIR, generate_followup_text, generate_advice_text, generate_partner_tip_text, is_resolved_async; print\\('imports OK'\\)\")",
+      "PowerShell(Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue)",
+      "PowerShell(Stop-Process -Id 20832 -Force -ErrorAction SilentlyContinue)",
+      "Bash(uvicorn server:app --reload --port 8000)",
+      "Bash(python -c ' *)",
+      "Bash(rm \"c:/Users/linsh/Desktop/JHU/GenAI/MyPudding/data/dates/\"*.json && ls \"c:/Users/linsh/Desktop/JHU/GenAI/MyPudding/data/dates/\")",
+      "PowerShell(Stop-Process -Id 23004 -Force -ErrorAction SilentlyContinue)",
+      "PowerShell(Stop-Process -Id 18868 -Force -ErrorAction SilentlyContinue)",
+      "PowerShell(Stop-Process -Id 10576 -Force)",
+      "PowerShell(Stop-Process -Id 30388 -Force)",
+      "Bash(python -c \"import pydantic_ai; help\\(pydantic_ai.Agent.__init__\\)\")",
+      "Bash(python -c \"from agents.agent_loop import run_turn; print\\('import OK'\\)\")",
+      "Bash(python -c \"import server; print\\('server import OK'\\)\")",
+      "Bash(Get-ChildItem \"C:\\\\Users\\\\linsh\\\\Desktop\\\\JHU\\\\GenAI\\\\MyPudding\\\\data\\\\dates\")",
+      "PowerShell(Get-Command uvicorn)",
+      "PowerShell(D:\\\\Python3.10\\\\python.exe -m pip show pydantic-ai 2>&1)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\linsh\\Desktop\\JHU\\GenAI\\MyPudding\\data\\dates"
+    ]
+  }
+}

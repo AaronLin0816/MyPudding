@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyPudding — Your Health Companion</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍮</text></svg>">
+  <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f0eb;
+      --surface: #ffffff;
+      --primary: #e8856b;
+      --primary-dark: #d4705a;
+      --user-bubble: #e8856b;
+      --bot-bubble: #ffffff;
+      --text: #2d2d2d;
+      --text-muted: #888;
+      --border: #e8e0d8;
+      --shadow: 0 2px 12px rgba(0,0,0,0.08);
+      --radius: 18px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    /* ── Two-panel layout ── */
+    #layout {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+      max-width: 1180px;
+      height: calc(100vh - 40px);
+      max-height: 820px;
+    }
+
+    /* ── Chat app ── */
+    #app {
+      flex: 0 0 640px;
+      height: 100%;
+      position: relative;
+      background: var(--surface);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--primary);
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    header .avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    header h1 { color: #fff; font-size: 1.1rem; font-weight: 600; }
+    header p  { color: rgba(255,255,255,0.8); font-size: 0.78rem; }
+
+    /* ── Loading overlay ── */
+    #loading {
+      position: absolute; inset: 0;
+      background: rgba(255,255,255,0.9);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 16px; z-index: 10;
+      border-radius: 24px;
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading p { color: var(--text-muted); font-size: 0.9rem; }
+
+    /* ── Onboarding ── */
+    #onboarding {
+      flex: 1; display: flex;
+      flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 32px 40px;
+      gap: 20px;
+    }
+    #onboarding h2 { font-size: 1.2rem; color: var(--text); }
+    #onboarding p  { color: var(--text-muted); font-size: 0.88rem; text-align: center; }
+    .field-group { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+    .field-group label { font-size: 0.82rem; font-weight: 600; color: var(--text); }
+    .field-group input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .field-group input:focus { border-color: var(--primary); }
+    #onboard-btn {
+      margin-top: 4px; width: 100%; padding: 12px;
+      background: var(--primary); color: #fff; border: none;
+      border-radius: 12px; font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; transition: background 0.15s;
+    }
+    #onboard-btn:hover { background: var(--primary-dark); }
+    #onboard-error { color: #e05; font-size: 0.82rem; display: none; }
+
+    /* ── Chat area ── */
+    #chat { flex: 1; display: flex; flex-direction: column; }
+
+    #messages {
+      flex: 1;
+      overflow-y: scroll;
+      padding: 20px 14px 8px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scroll-behavior: smooth;
+      scrollbar-width: auto;
+      scrollbar-color: #b8b0a8 #f0ebe5;
+    }
+    #messages::-webkit-scrollbar { width: 8px; }
+    #messages::-webkit-scrollbar-track { background: #f0ebe5; border-radius: 8px; }
+    #messages::-webkit-scrollbar-thumb { background: #b8b0a8; border-radius: 8px; border: 2px solid #f0ebe5; }
+    #messages::-webkit-scrollbar-thumb:hover { background: #8c8480; }
+
+    /* ── Bubbles ── */
+    .message { display: flex; gap: 10px; max-width: 82%; }
+    .message.bot  { align-self: flex-start; }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+
+    .bubble-avatar {
+      width: 30px; height: 30px; flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--primary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; margin-top: 2px;
+    }
+    .bubble {
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    .message.bot .bubble {
+      background: var(--bot-bubble);
+      border: 1.5px solid var(--border);
+      border-top-left-radius: 4px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .message.user .bubble {
+      background: var(--user-bubble);
+      color: #fff;
+      border-top-right-radius: 4px;
+    }
+
+    /* ── Typing indicator ── */
+    .typing-dots { display: flex; gap: 4px; padding: 4px 2px; }
+    .typing-dots span {
+      width: 7px; height: 7px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      animation: bounce 1.2s ease-in-out infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40%           { transform: translateY(-6px); }
+    }
+
+    /* ── Input bar ── */
+    #input-area {
+      padding: 14px 16px;
+      border-top: 1.5px solid var(--border);
+      display: flex; gap: 10px; align-items: flex-end;
+      flex-shrink: 0;
+    }
+    #user-input {
+      flex: 1; padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      font-size: 0.92rem; font-family: inherit;
+      resize: none; outline: none; max-height: 120px;
+      line-height: 1.5; transition: border-color 0.15s; color: var(--text);
+    }
+    #user-input:focus { border-color: var(--primary); }
+    #send-btn {
+      width: 40px; height: 40px; flex-shrink: 0;
+      border-radius: 50%; background: var(--primary);
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    #send-btn:hover:not(:disabled) { background: var(--primary-dark); }
+    #send-btn:disabled { background: var(--border); cursor: default; }
+    #send-btn svg { fill: #fff; width: 18px; height: 18px; }
+
+    /* ── Markdown inside bot bubbles ── */
+    .bubble p         { margin: 0 0 6px; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble strong    { font-weight: 600; }
+    .bubble em        { font-style: italic; }
+    .bubble ul, .bubble ol { padding-left: 18px; margin: 4px 0; }
+    .bubble li        { margin: 2px 0; }
+    .bubble code      { background: #f0ebe5; border-radius: 4px; padding: 1px 5px; font-size: 0.85em; }
+
+    /* ══════════════════════════════════════
+       Tool Activity Log Panel
+    ══════════════════════════════════════ */
+    #log-panel {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      background: #faf8f5;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      border: 1.5px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #log-header {
+      padding: 18px 20px;
+      border-bottom: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      background: var(--surface);
+    }
+    #log-header-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    #log-count {
+      font-size: 0.72rem;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 10px;
+      padding: 1px 7px;
+      font-weight: 600;
+    }
+    #log-count.hidden { display: none; }
+
+    #log-entries {
+      flex: 1;
+      overflow-y: scroll;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: thin;
+      scrollbar-color: #c8bfb5 transparent;
+    }
+    #log-entries::-webkit-scrollbar { width: 5px; }
+    #log-entries::-webkit-scrollbar-thumb { background: #c8bfb5; border-radius: 5px; }
+
+    .log-empty {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      text-align: center;
+      padding: 24px 16px;
+      line-height: 1.6;
+    }
+
+    /* One block per user turn */
+    .log-turn { display: flex; flex-direction: column; gap: 6px; }
+
+    .log-trigger {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      background: var(--border);
+      border-radius: 6px;
+      padding: 3px 9px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* One card per tool call */
+    .log-call {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .log-call-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      background: #f5f0eb;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      font-family: "SFMono-Regular", Consolas, monospace;
+    }
+    .log-call-header .tool-icon { font-size: 0.85rem; font-style: normal; }
+
+    .log-args {
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .log-arg {
+      display: flex;
+      gap: 6px;
+      font-size: 0.76rem;
+      line-height: 1.5;
+    }
+    .arg-key {
+      color: var(--text-muted);
+      flex-shrink: 0;
+      font-family: monospace;
+    }
+    .arg-val {
+      color: var(--text);
+      font-family: monospace;
+      word-break: break-all;
+    }
+
+    .log-result {
+      padding: 6px 12px 8px;
+      font-size: 0.76rem;
+      color: #4a7c59;
+      border-top: 1px dashed var(--border);
+      line-height: 1.5;
+    }
+    .log-result-label {
+      font-weight: 700;
+      margin-right: 4px;
+      color: #4a7c59;
+    }
+
+    /* ── Utility ── */
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div id="layout">
+
+  <!-- ── Chat app ── -->
+  <div id="app">
+
+    <div id="loading">
+      <div class="spinner"></div>
+      <p>Starting Pudding…</p>
+    </div>
+
+    <header>
+      <div class="avatar">🍮</div>
+      <div>
+        <h1>MyPudding</h1>
+        <p>Your personal health companion</p>
+      </div>
+    </header>
+
+    <div id="onboarding" class="hidden">
+      <h2>Nice to meet you! 👋</h2>
+      <p>Before we begin, Pudding needs to know a little about you.</p>
+      <div id="onboard-fields"></div>
+      <span id="onboard-error"></span>
+      <button id="onboard-btn">Let's go!</button>
+    </div>
+
+    <div id="chat" class="hidden">
+      <div id="messages"></div>
+      <div id="input-area">
+        <textarea id="user-input" rows="1" placeholder="Type a message…"></textarea>
+        <button id="send-btn" disabled>
+          <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+        </button>
+      </div>
+    </div>
+
+  </div><!-- /#app -->
+
+  <!-- ── Tool activity log ── -->
+  <div id="log-panel">
+    <div id="log-header">
+      <div id="log-header-title">
+        <span>⚙</span>
+        <span>Tool Activity</span>
+      </div>
+      <span id="log-count" class="hidden">0</span>
+    </div>
+    <div id="log-entries">
+      <div class="log-empty">Tool calls will appear here when the agent uses its tools during chat.</div>
+    </div>
+  </div>
+
+</div><!-- /#layout -->
+
+<script>
+  const $ = id => document.getElementById(id);
+  const loading    = $('loading');
+  const onboarding = $('onboarding');
+  const chat       = $('chat');
+  const messages   = $('messages');
+  const input      = $('user-input');
+  const sendBtn    = $('send-btn');
+  const logEntries = $('log-entries');
+  const logCount   = $('log-count');
+
+  let ws             = null;
+  let isStreaming    = false;
+  let isTyping       = false;
+  let userScrolled   = false;
+  let totalToolCalls = 0;
+  let lastUserMsg    = '';
+
+  const TOOL_ICONS = {
+    add_symptom:              '📝',
+    get_active_symptoms:      '📋',
+    suggest_for_symptom:      '💡',
+    setup_partner:            '👥',
+    save_partner_cycle:       '📅',
+    get_partner_profile:      '👤',
+    add_partner_symptom:      '📝',
+    get_partner_active_symptoms: '📋',
+  };
+
+  messages.addEventListener('scroll', () => {
+    const atBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 60;
+    userScrolled = !atBottom;
+  });
+
+  // ── Init ─────────────────────────────────────────────────────────────────
+
+  async function init() {
+    try {
+      const res  = await fetch('/api/init');
+      const data = await res.json();
+      if (data.needs_onboarding) {
+        renderOnboarding(data.prompts);
+      } else {
+        startChat();
+      }
+    } catch (e) {
+      loading.querySelector('p').textContent = 'Could not reach server. Is it running?';
+    }
+  }
+
+  // ── Onboarding ────────────────────────────────────────────────────────────
+
+  function renderOnboarding(prompts) {
+    const container = $('onboard-fields');
+    container.innerHTML = '';
+    const order = ['name', 'birthday', 'gender'];
+    const types = { birthday: 'date', name: 'text', gender: 'text' };
+
+    order.filter(f => prompts[f]).forEach(field => {
+      const g = document.createElement('div');
+      g.className = 'field-group';
+      g.innerHTML = `
+        <label for="ob-${field}">${prompts[field]}</label>
+        <input id="ob-${field}" type="${types[field] || 'text'}"
+               placeholder="${field === 'gender' ? 'e.g. female, male, non-binary…' : ''}" />
+      `;
+      container.appendChild(g);
+    });
+
+    loading.classList.add('hidden');
+    onboarding.classList.remove('hidden');
+
+    $('onboard-btn').onclick = async () => {
+      const body = {};
+      let valid = true;
+      order.filter(f => prompts[f]).forEach(field => {
+        const val = $(`ob-${field}`).value.trim();
+        if (!val) valid = false;
+        body[field] = val;
+      });
+      if (!valid) {
+        $('onboard-error').textContent = 'Please fill in all fields.';
+        $('onboard-error').style.display = 'block';
+        return;
+      }
+      $('onboard-error').style.display = 'none';
+      $('onboard-btn').disabled = true;
+      $('onboard-btn').textContent = 'Saving…';
+      try {
+        await fetch('/api/onboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        onboarding.classList.add('hidden');
+        startChat();
+      } catch {
+        $('onboard-btn').disabled = false;
+        $('onboard-btn').textContent = "Let's go!";
+        $('onboard-error').textContent = 'Something went wrong. Please try again.';
+        $('onboard-error').style.display = 'block';
+      }
+    };
+  }
+
+  // ── Chat ──────────────────────────────────────────────────────────────────
+
+  function startChat() {
+    loading.classList.add('hidden');
+    chat.classList.remove('hidden');
+    connectWS();
+  }
+
+  const msgQueue = [];
+
+  function connectWS() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws/chat`);
+
+    ws.onopen = () => { appendTyping(); };
+
+    ws.onmessage = e => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'response') {
+        msgQueue.push(msg.content);
+        drainQueue();
+      } else if (msg.type === 'tool_calls') {
+        appendToolCalls(msg.trigger || lastUserMsg, msg.calls);
+      } else if (msg.type === 'error') {
+        removeTyping();
+        appendMessage('bot', msg.content);
+        isTyping = false;
+        finishStream();
+      }
+    };
+
+    ws.onclose = () => { if (isStreaming) finishStream(); };
+  }
+
+  function drainQueue() {
+    if (isTyping) return;
+    if (msgQueue.length === 0) { finishStream(); return; }
+    isTyping    = true;
+    isStreaming = true;
+    sendBtn.disabled = true;
+    input.disabled   = true;
+    removeTyping();
+    typewriter(msgQueue.shift());
+  }
+
+  // ── Message rendering ─────────────────────────────────────────────────────
+
+  function appendMessage(role, text) {
+    const wrap = document.createElement('div');
+    wrap.className = `message ${role}`;
+    if (role === 'bot') {
+      wrap.innerHTML = `<div class="bubble-avatar">🍮</div><div class="bubble">${escHtml(text)}</div>`;
+    } else {
+      wrap.innerHTML = `<div class="bubble">${escHtml(text)}</div>`;
+    }
+    messages.appendChild(wrap);
+    scrollBottom();
+    return wrap.querySelector('.bubble');
+  }
+
+  function appendTyping() {
+    const wrap = document.createElement('div');
+    wrap.id = 'typing-indicator';
+    wrap.className = 'message bot';
+    wrap.innerHTML = `
+      <div class="bubble-avatar">🍮</div>
+      <div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+    `;
+    messages.appendChild(wrap);
+    scrollBottom();
+  }
+
+  function removeTyping() {
+    const el = $('typing-indicator');
+    if (el) el.remove();
+  }
+
+  function typewriter(text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'message bot';
+    wrap.innerHTML = `<div class="bubble-avatar">🍮</div><div class="bubble"></div>`;
+    messages.appendChild(wrap);
+    const bubble = wrap.querySelector('.bubble');
+    scrollBottom();
+
+    let i = 0;
+    function tick() {
+      if (i >= text.length) {
+        bubble.innerHTML = marked.parse(text);
+        scrollBottom();
+        isTyping = false;
+        drainQueue();
+        return;
+      }
+      bubble.textContent += text.slice(i, i + 3);
+      i += 3;
+      scrollBottom();
+      setTimeout(tick, 18);
+    }
+    tick();
+  }
+
+  function finishStream() {
+    isStreaming = false;
+    sendBtn.disabled = !input.value.trim();
+    input.disabled   = false;
+    input.focus();
+  }
+
+  // ── Tool activity log ─────────────────────────────────────────────────────
+
+  function appendToolCalls(trigger, calls) {
+    if (!calls || calls.length === 0) return;
+
+    // Remove empty-state placeholder on first call
+    const empty = logEntries.querySelector('.log-empty');
+    if (empty) empty.remove();
+
+    const turn = document.createElement('div');
+    turn.className = 'log-turn';
+
+    const triggerEl = document.createElement('div');
+    triggerEl.className = 'log-trigger';
+    const label = trigger.length > 50 ? trigger.slice(0, 50) + '…' : trigger;
+    triggerEl.textContent = `💬 ${label}`;
+    turn.appendChild(triggerEl);
+
+    calls.forEach(call => {
+      const card = document.createElement('div');
+      card.className = 'log-call';
+
+      const icon = TOOL_ICONS[call.name] || '⚙';
+      const header = document.createElement('div');
+      header.className = 'log-call-header';
+      header.innerHTML = `<span class="tool-icon">${icon}</span>${escHtml(call.name)}`;
+      card.appendChild(header);
+
+      const args = call.args || {};
+      if (Object.keys(args).length > 0) {
+        const argsEl = document.createElement('div');
+        argsEl.className = 'log-args';
+        Object.entries(args).forEach(([k, v]) => {
+          const row = document.createElement('div');
+          row.className = 'log-arg';
+          const raw = typeof v === 'string' ? v : JSON.stringify(v);
+          const display = raw.length > 80 ? raw.slice(0, 80) + '…' : raw;
+          row.innerHTML = `<span class="arg-key">${escHtml(k)}:</span><span class="arg-val">${escHtml(display)}</span>`;
+          argsEl.appendChild(row);
+        });
+        card.appendChild(argsEl);
+      }
+
+      if (call.result) {
+        const resultEl = document.createElement('div');
+        resultEl.className = 'log-result';
+        const resultDisplay = call.result.length > 120 ? call.result.slice(0, 120) + '…' : call.result;
+        resultEl.innerHTML = `<span class="log-result-label">→</span>${escHtml(resultDisplay)}`;
+        card.appendChild(resultEl);
+      }
+
+      turn.appendChild(card);
+      totalToolCalls++;
+    });
+
+    logEntries.appendChild(turn);
+    logEntries.scrollTop = logEntries.scrollHeight;
+
+    logCount.textContent = totalToolCalls;
+    logCount.classList.remove('hidden');
+  }
+
+  // ── Send ──────────────────────────────────────────────────────────────────
+
+  function sendMessage() {
+    const text = input.value.trim();
+    if (!text || isStreaming || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+    lastUserMsg = text;
+    appendMessage('user', text);
+    input.value = '';
+    autoResize();
+
+    isStreaming      = true;
+    sendBtn.disabled = true;
+    input.disabled   = true;
+
+    appendTyping();
+    ws.send(JSON.stringify({ message: text }));
+  }
+
+  sendBtn.onclick = sendMessage;
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  input.addEventListener('input', autoResize);
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
+  function autoResize() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+    sendBtn.disabled = !input.value.trim() || isStreaming;
+  }
+
+  function scrollBottom() {
+    if (!userScrolled) messages.scrollTop = messages.scrollHeight;
+  }
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
+  }
+
+  // ── Boot ──────────────────────────────────────────────────────────────────
+  init();
+</script>
+</body>
+</html>

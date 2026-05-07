@@ -1,37 +1,15 @@
 # main.py
 # Entry point for MyPudding — the lifelong health companion agent.
 
+import asyncio
 from datetime import date
 from langchain_core.messages import HumanMessage, SystemMessage
-from langgraph.graph import StateGraph, MessagesState, START, END
 
-from config import llm
+from config import stream_llm
 from prompts.system import SYSTEM_PROMPT
 from models.user import UserProfile, FIELD_PROMPTS
 from tools.daily_check import run_daily_check
-
-
-# ---------------------------------------------------------------------------
-# Graph node
-# ---------------------------------------------------------------------------
-
-def chat_node(state: MessagesState):
-    """Core LLM node: prepends system prompt + user profile, then calls the model."""
-    messages = [SystemMessage(content=SYSTEM_PROMPT)] + state["messages"]
-    response = llm.invoke(messages)
-    return {"messages": [response]}
-
-
-# ---------------------------------------------------------------------------
-# Build graph
-# ---------------------------------------------------------------------------
-
-def build_graph():
-    graph = StateGraph(MessagesState)
-    graph.add_node("chat", chat_node)
-    graph.add_edge(START, "chat")
-    graph.add_edge("chat", END)
-    return graph.compile()
+from agents.health_agent import build_agent
 
 
 # ---------------------------------------------------------------------------
@@ -58,16 +36,15 @@ def onboard(profile: UserProfile) -> UserProfile:
 # Model-generated welcome (handles first-time onboarding internally)
 # ---------------------------------------------------------------------------
 
-def generate_welcome(profile: UserProfile) -> tuple[UserProfile, str]:
+def generate_welcome(profile: UserProfile) -> UserProfile:
     """
-    If the profile has no name, run onboarding first then produce a
-    first-time welcome. Otherwise produce a returning-user welcome.
-    Returns the (possibly updated) profile and the welcome string.
+    If the profile has no name, run onboarding first then stream a first-time
+    welcome. Otherwise stream a returning-user welcome.
+    Returns the (possibly updated) profile.
     """
     today = date.today().strftime("%A, %B %d, %Y")
 
     if not profile.name:
-        # First-time user: collect required fields, then welcome as new
         profile = onboard(profile)
         prompt = (
             f"Today is {today}. "
@@ -78,7 +55,6 @@ def generate_welcome(profile: UserProfile) -> tuple[UserProfile, str]:
             "share how they are feeling. Keep it to one short paragraph."
         )
     else:
-        # Returning user: personalised greeting
         prompt = (
             f"Today is {today}. "
             f"Here is the returning user's profile:\n{profile.as_context()}\n"
@@ -87,26 +63,19 @@ def generate_welcome(profile: UserProfile) -> tuple[UserProfile, str]:
             "are feeling. Do not list the profile fields back to them."
         )
 
-    messages = [
-        SystemMessage(content=SYSTEM_PROMPT),
-        HumanMessage(content=prompt),
-    ]
-    return profile, llm.invoke(messages).content
+    messages = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=prompt)]
+    print("Pudding: ", end="", flush=True)
+    stream_llm(messages)
+    print()
+    return profile
 
 
 # ---------------------------------------------------------------------------
-# Main loop
+# Async chat loop with streaming
 # ---------------------------------------------------------------------------
 
-def run():
-    app = build_graph()
-
-    profile = UserProfile.load()
-    profile, welcome = generate_welcome(profile)
-    print(f"Pudding: {welcome}\n")
-
-    run_daily_check()
-
+async def chat_loop(agent, profile: UserProfile) -> None:
+    history = []
     while True:
         user_input = input("You: ").strip()
         if user_input.lower() in ("quit", "exit"):
@@ -115,13 +84,37 @@ def run():
         if not user_input:
             continue
 
-        # Build context: profile summary + current user message only
-        context = SystemMessage(content=f"Here is the current user's profile:\n{profile.as_context()}")
-        messages = [context, HumanMessage(content=user_input)]
+        print("\nPudding: ", end="", flush=True)
+        buffer = ""
+        async with agent.run_stream(user_input, message_history=history, deps=profile) as stream:
+            async for chunk in stream.stream_text(delta=True):
+                buffer += chunk
+                while True:
+                    space_idx = next(
+                        (i for i, c in enumerate(buffer) if c in " \n\t"), -1
+                    )
+                    if space_idx == -1:
+                        break
+                    print(buffer[: space_idx + 1], end="", flush=True)
+                    buffer = buffer[space_idx + 1 :]
+            if buffer:
+                print(buffer, end="", flush=True)
+        print("\n")
+        history = stream.all_messages()
 
-        result = app.invoke({"messages": messages})
-        reply = result["messages"][-1].content
-        print(f"\nPudding: {reply}\n")
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+def run():
+    profile = UserProfile.load()
+    profile = generate_welcome(profile)
+
+    run_daily_check()
+
+    agent = build_agent(profile.as_context())
+    asyncio.run(chat_loop(agent, profile))
 
 
 if __name__ == "__main__":

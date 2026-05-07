@@ -2,3 +2,7 @@ anthropic
 python-dotenv
 langgraph
 langchain-anthropic
+pydantic-ai
+fastapi
+uvicorn[standard]
+websockets

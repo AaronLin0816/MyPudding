@@ -1,0 +1,10 @@
+{
+  "date": "2026-05-08",
+  "symptoms": [
+    {
+      "start_date": "2026-05-07",
+      "name": "headache",
+      "description": "All over head, intensity 5/10, started today"
+    }
+  ]
+}
