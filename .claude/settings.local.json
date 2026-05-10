@@ -23,7 +23,11 @@
       "Bash(python -c \"import server; print\\('server import OK'\\)\")",
       "Bash(Get-ChildItem \"C:\\\\Users\\\\linsh\\\\Desktop\\\\JHU\\\\GenAI\\\\MyPudding\\\\data\\\\dates\")",
       "PowerShell(Get-Command uvicorn)",
-      "PowerShell(D:\\\\Python3.10\\\\python.exe -m pip show pydantic-ai 2>&1)"
+      "PowerShell(D:\\\\Python3.10\\\\python.exe -m pip show pydantic-ai 2>&1)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\linsh\\\\Desktop\\\\JHU\\\\GenAI\\\\MyPudding\" -Recurse -Force)",
+      "Bash(Select-Object -Property FullName, PSIsContainer)",
+      "Bash(Sort-Object FullName)",
+      "Bash(Format-Table -AutoSize)"
     ],
     "additionalDirectories": [
       "c:\\Users\\linsh\\Desktop\\JHU\\GenAI\\MyPudding\\data\\dates"
