@@ -10,7 +10,7 @@ Pudding is a daily health tracking agent that feels like checking in with a cari
 
 ```bash
 # Clone and enter the project
-git clone <repo-url>
+git clone https://github.com/AaronLin0816/MyPudding.git
 cd MyPudding
 
 # Install dependencies
